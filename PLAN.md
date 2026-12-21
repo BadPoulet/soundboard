@@ -1,0 +1,47 @@
+# Soundboard YouTube — plan v0
+
+Une app pour tablette : une grille de « pads ». Chaque pad lance un extrait d'une vidéo YouTube.
+
+Maquettes (à raffiner) : https://claude.ai/artifact/LmDUWSuMfYc3pYykZn2Kv1
+
+## Ce qui existe déjà
+
+| Type | Exemples | Forces | Limites pour nous |
+|---|---|---|---|
+| Soundboards « pro » (fichiers audio locaux) | Farrago (macOS), Soundboard Studio (iPad), Podcast Soundboard | Latence nulle, hors-ligne, boucles, fondus | Il faut posséder les fichiers audio, pas de YouTube |
+| Ambiances JDR | Syrinscape, Tabletop Audio, Kenku FM | Couches ambiance + effets, pensé pour le jeu de rôle | Catalogue fermé, ou client lourd (Kenku = bureau) |
+| Soundboards de stream | Voicemod, Streamer.bot, Stream Deck + plugins | Raccourcis, intégration OBS | Orientés PC, pas tablette |
+| Lanceurs YouTube | Playlists, « YouTube soundboard » web | Accès au catalogue YouTube | Peu de contrôle : pas de début/fin, pas de boucles propres |
+
+**Le créneau** : la souplesse d'un soundboard pro (début/fin, boucle, fondu, plusieurs sons à la fois), avec YouTube comme source et la tablette comme télécommande.
+
+## Contrainte clé : YouTube
+
+- La lecture passe par l'**IFrame Player API** officielle. Les CGU de YouTube interdisent d'extraire ou de télécharger l'audio.
+- Le lecteur doit rester **visible** (il peut être petit). Une publicité peut s'afficher avant la lecture.
+- Les navigateurs mobiles exigent un **tap de l'utilisateur** avant de lancer un son : on « réveille » les lecteurs au premier tap.
+- Lecture multiple = un lecteur caché/miniature par piste active. iPadOS limite le nombre de lecteurs simultanés : à tester tôt.
+- Une connexion internet est obligatoire.
+
+## Architecture proposée
+
+- **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
+- Front : Vite + TypeScript + (Svelte ou React). Pas de backend en v1.
+- Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
+- Modèle :
+  - `Board { id, name, pads[] }`
+  - `Pad { id, label, videoId, start, end, mode: once|loop|hold, volume, fadeIn, fadeOut, color, category }`
+
+## Étapes
+
+1. **Preuve de concept** : un pad = un videoId + début/fin. Valider sur la tablette : latence, lecture simultanée, comportement en arrière-plan.
+2. **MVP** : grille de pads, ajout par lien YouTube collé, édition (nom, couleur, extrait, mode), plusieurs boards, sauvegarde locale, installation en PWA.
+3. **Confort** : fondus, volume par pad et volume général, « Tout arrêter », mode verrouillé contre les fausses touches, glisser-déposer pour réordonner.
+4. **Plus tard** : recherche YouTube intégrée (clé API), synchro entre appareils, raccourcis clavier/MIDI, télécommande depuis le téléphone.
+
+## Questions ouvertes
+
+- Usage principal : jeu de rôle, stream, soirée, scène, enseignement ?
+- Faut-il jouer plusieurs sons en même temps (ambiance + effets) ?
+- Quelle tablette (iPad ou Android) et dans quel navigateur ?
+- Boards à partager avec d'autres personnes ?
