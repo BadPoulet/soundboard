@@ -1,6 +1,6 @@
 # Soundboard YouTube — plan v0
 
-Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, façon contrôleur DJ. Chaque pad est une trame sonore YouTube qui joue en boucle ; un seul son à la fois, avec un fondu enchaîné.
+Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, façon contrôleur DJ. Chaque pad est une trame sonore YouTube qui joue en boucle ; deux sections (Mood et Sound effects) qui jouent en même temps, un seul son à la fois par section, avec un fondu enchaîné.
 
 ## Périmètre v1 (retenu)
 
@@ -80,7 +80,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - Usage principal : **jeu de rôle** (décidé).
 - Périmètre : **version simple** (décidé).
 - Un seul son à la fois, fondu enchaîné de 5 s (décidé).
-- Décidés : fondu coupé = le nouveau remplace, mode édition, 12 pads max, silence au démarrage, nom tapé à la main, écran toujours allumé, pad rouge si vidéo indisponible.
+- Décidés : fondu coupé = le nouveau remplace, mode édition, 8 pads max par section, silence au démarrage, nom tapé à la main, écran toujours allumé, pad rouge si vidéo indisponible.
 - Publicités avec YouTube Premium dans un lecteur intégré : à vérifier sur la tablette.
 - Tablette : **Android, Chrome** (décidé).
 - Boards à partager avec d'autres personnes ?
