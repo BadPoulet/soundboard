@@ -72,7 +72,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 ## Étapes
 
 1. **Preuve de concept** (une page sur GitHub Pages) : 3 ou 4 pads, fondu enchaîné de 5 s, boucle. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
-2. **v1** : le périmètre ci-dessus, installable en PWA, hébergé sur GitHub Pages.
+2. **v1** : le périmètre ci-dessus. **Codée** (`index.html`, `style.css`, `app.js`) ; test manuel en local en cours (voir README). Ensuite : installable en PWA, hébergée sur GitHub Pages.
 3. **Plus tard, si le besoin se fait sentir** : scènes, effets ponctuels, extraits début/fin, fondus, plusieurs listes.
 
 ## Questions ouvertes

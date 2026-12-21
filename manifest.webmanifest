@@ -1,0 +1,14 @@
+{
+  "name": "Trames sonores",
+  "short_name": "Trames",
+  "description": "Soundboard de trames sonores YouTube pour le jeu de rôle.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0D0E10",
+  "theme_color": "#0D0E10",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
