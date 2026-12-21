@@ -4,9 +4,14 @@ Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, f
 
 ## Périmètre v1 (retenu)
 
-- Ajouter un pad : coller un lien YouTube et donner un nom court.
+- **Jusqu'à 12 pads**, grille 4 × 3, tout visible d'un coup.
+- **Mode édition** (bouton « Modifier les pads ») : ajouter (lien YouTube + nom court tapé à la main), renommer, retirer, réordonner en glissant. En jeu, les pads ne font que jouer.
 - **Un seul son à la fois.** Un tap sur un pad : le son en cours baisse sur **5 s** pendant que le nouveau monte sur **5 s** (fondu enchaîné).
 - Un tap sur le pad allumé : fondu vers le silence.
+- Un tap pendant un fondu : le nouveau pad remplace ; tout ce qui jouait encore baisse à partir de son niveau actuel.
+- À l'ouverture : **silence**, rien ne joue avant le premier tap.
+- **Écran toujours allumé** tant que l'app est ouverte (Wake Lock).
+- Vidéo supprimée ou non intégrable : le pad s'affiche en rouge « Vidéo indisponible » et le son en cours continue.
 - Le son joue **en boucle** sans fin.
 - Un seul volume général (fader).
 - Le lecteur YouTube reste visible à côté des pads (YouTube impose au moins 200 × 200 px).
@@ -52,7 +57,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **Écran toujours allumé** pendant la séance via l'API Wake Lock (bouton dans l'app).
 - Plusieurs lecteurs YouTube peuvent jouer en même temps dans Chrome Android : à confirmer sur la tablette (nombre max, chauffe, batterie).
 - Mettre l'app en **plein écran** et désactiver le geste « retour » accidentel autant que possible (mode verrouillé).
-- Hébergement simple : **GitHub Pages** depuis ce dépôt (HTTPS requis pour la PWA).
+- Hébergement : **GitHub Pages** depuis ce dépôt (HTTPS requis pour la PWA). Le dépôt est privé : il sera rendu **public** au moment du déploiement (décidé ; le code n'a rien de secret, les pads restent sur la tablette).
 
 ## Architecture proposée
 
@@ -75,6 +80,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - Usage principal : **jeu de rôle** (décidé).
 - Périmètre : **version simple** (décidé).
 - Un seul son à la fois, fondu enchaîné de 5 s (décidé).
+- Décidés : fondu coupé = le nouveau remplace, mode édition, 12 pads max, silence au démarrage, nom tapé à la main, écran toujours allumé, pad rouge si vidéo indisponible.
 - Publicités avec YouTube Premium dans un lecteur intégré : à vérifier sur la tablette.
 - Tablette : **Android, Chrome** (décidé).
 - Boards à partager avec d'autres personnes ?
