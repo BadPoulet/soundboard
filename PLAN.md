@@ -4,17 +4,17 @@ Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, f
 
 ## Périmètre v1 (retenu)
 
-- **Jusqu'à 12 pads**, grille 4 × 3, tout visible d'un coup.
+- **Deux sections** l'une au-dessus de l'autre, qui jouent en même temps : **Mood** et **Sound effects**, 8 pads chacune (grille 4 × 2). À l'ajout, on choisit la catégorie.
 - **Mode édition** (bouton « Modifier les pads ») : ajouter (lien YouTube + nom court tapé à la main), renommer, retirer, réordonner en glissant. En jeu, les pads ne font que jouer.
-- **Un seul son à la fois.** Un tap sur un pad : le son en cours baisse sur **5 s** pendant que le nouveau monte sur **5 s** (fondu enchaîné).
+- **Un seul son à la fois par section.** Un tap sur un pad : le son en cours baisse sur **5 s** pendant que le nouveau monte sur **5 s** (fondu enchaîné).
 - Un tap sur le pad allumé : fondu vers le silence.
 - Un tap pendant un fondu : le nouveau pad remplace ; tout ce qui jouait encore baisse à partir de son niveau actuel.
 - À l'ouverture : **silence**, rien ne joue avant le premier tap.
 - **Écran toujours allumé** tant que l'app est ouverte (Wake Lock).
 - Vidéo supprimée ou non intégrable : le pad s'affiche en rouge « Vidéo indisponible » et le son en cours continue.
 - Le son joue **en boucle** sans fin.
-- Un seul volume général (fader).
-- Le lecteur YouTube reste visible à côté des pads (YouTube impose au moins 200 × 200 px).
+- Un fader de volume par section.
+- Un lecteur YouTube visible par section, à côté des pads (YouTube impose au moins 200 × 200 px).
 - Visuel épuré : gros pads sombres, le pad actif s'allume.
 - Les pads sont gardés sur la tablette (rien à refaire à la prochaine séance).
 
@@ -64,7 +64,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
 - Front : Vite + TypeScript + (Svelte ou React). Pas de backend en v1.
 - Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
-- Modèle v1 : `Pad { id, videoId, title }` + `volume` général, stocké dans `localStorage`.
+- Modèle v1 : `Pad { id, videoId, title, category: mood|sfx }` + `volumes { mood, sfx }`, stocké dans `localStorage`.
 - Fondu enchaîné : deux lecteurs YouTube (A et B) ; on lance le nouveau sur le lecteur libre et on fait varier les deux volumes en sens inverse avec `setVolume` pendant 5 s, puis on met l'ancien en pause.
 - Boucle : à la fin de la vidéo (`ENDED`), retour à 0 et relecture.
 - Lecture automatique : Chrome Android l'autorise pour une app installée sur l'écran d'accueil ; sinon, un tap « Démarrer la séance » au lancement suffit.

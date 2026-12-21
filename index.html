@@ -15,15 +15,12 @@
 <body>
   <div class="app">
     <aside class="side">
-      <!-- YouTube requires the player to stay visible and at least 200 x 200 px. -->
-      <div class="stage" id="stage" aria-label="Lecteur YouTube">
-        <div class="stage-empty" id="stageEmpty">Aucune trame en lecture</div>
+      <!-- YouTube requires each playing player to stay visible and at least 200 x 200 px. -->
+      <div class="stage ch-mood" id="stage-mood" aria-label="Lecteur YouTube Mood">
+        <div class="stage-empty">Mood · aucune trame</div>
       </div>
-
-      <div class="now">
-        <span class="now-label" id="statusLabel">Touchez un pad</span>
-        <span class="now-title" id="nowTitle">Silence</span>
-        <span class="fade-bar"><span class="fade-fill" id="fadeFill"></span></span>
+      <div class="stage ch-sfx" id="stage-sfx" aria-label="Lecteur YouTube Sound effects">
+        <div class="stage-empty">Sound effects · aucune trame</div>
       </div>
 
       <button type="button" class="edit-toggle" id="editToggle" aria-pressed="false">
@@ -32,21 +29,52 @@
       </button>
 
       <div class="mixer">
-        <div class="ticks" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
-        <input class="fader" id="volume" type="range" min="0" max="100" step="1" value="70" aria-label="Volume général">
-        <div class="vol-readout">
-          <span class="vol-label">Volume</span>
-          <span class="vol-value" id="volumeValue">70</span>
+        <div class="strip ch-mood">
+          <span class="vol-value" id="volumeValue-mood">70</span>
+          <input class="fader" id="volume-mood" type="range" min="0" max="100" step="1" value="70" aria-label="Volume Mood">
+          <span class="strip-label">Mood</span>
+        </div>
+        <div class="strip ch-sfx">
+          <span class="vol-value" id="volumeValue-sfx">70</span>
+          <input class="fader" id="volume-sfx" type="range" min="0" max="100" step="1" value="70" aria-label="Volume Sound effects">
+          <span class="strip-label">Sound effects</span>
         </div>
       </div>
     </aside>
 
-    <main class="grid" id="grid" aria-label="Pads"></main>
+    <main class="sections" id="sections">
+      <section class="section ch-mood" data-channel="mood" aria-labelledby="title-mood">
+        <header class="section-head">
+          <h2 class="section-title" id="title-mood">Mood</h2>
+          <span class="section-now" id="now-mood">Silence</span>
+          <span class="section-status" id="status-mood"></span>
+          <span class="fade-bar"><span class="fade-fill" id="fade-mood"></span></span>
+        </header>
+        <div class="grid" id="grid-mood"></div>
+      </section>
+
+      <section class="section ch-sfx" data-channel="sfx" aria-labelledby="title-sfx">
+        <header class="section-head">
+          <h2 class="section-title" id="title-sfx">Sound effects</h2>
+          <span class="section-now" id="now-sfx">Silence</span>
+          <span class="section-status" id="status-sfx"></span>
+          <span class="fade-bar"><span class="fade-fill" id="fade-sfx"></span></span>
+        </header>
+        <div class="grid" id="grid-sfx"></div>
+      </section>
+    </main>
   </div>
 
   <dialog class="sheet" id="padDialog">
     <form method="dialog" class="sheet-form" id="padForm">
       <h2 class="sheet-title" id="dialogTitle">Nouveau pad</h2>
+      <fieldset class="field choice">
+        <legend>Catégorie</legend>
+        <div class="segmented">
+          <label class="ch-mood"><input type="radio" name="category" value="mood" checked><span>Mood</span></label>
+          <label class="ch-sfx"><input type="radio" name="category" value="sfx"><span>Sound effects</span></label>
+        </div>
+      </fieldset>
       <label class="field">
         <span>Nom</span>
         <input id="padName" name="name" type="text" maxlength="24" required autocomplete="off" placeholder="Taverne">

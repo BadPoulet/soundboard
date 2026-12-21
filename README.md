@@ -2,11 +2,11 @@
 
 Soundboard de trames sonores YouTube pour le jeu de rôle, pensée pour une tablette Android.
 
-- Jusqu'à 12 gros pads ; un seul son à la fois, en boucle.
-- Toucher un autre pad : fondu enchaîné de 5 secondes.
-- Toucher le pad allumé : fondu vers le silence.
-- « Modifier les pads » : ajouter (nom + lien YouTube), renommer, supprimer, réordonner en glissant.
-- Les pads et le volume sont gardés dans le navigateur.
+- Deux sections qui jouent en même temps : **Mood** (en haut) et **Sound effects** (en bas), 8 pads chacune.
+- Dans chaque section : un seul son à la fois, en boucle. Toucher un autre pad de la section : fondu enchaîné de 5 secondes. Toucher le pad allumé : fondu vers le silence.
+- Un fader de volume par section.
+- « Modifier les pads » : ajouter (catégorie + nom + lien YouTube), renommer, changer de catégorie, supprimer, réordonner en glissant dans une section.
+- Les pads et les volumes sont gardés dans le navigateur. Les pads créés avant les sections arrivent dans Mood.
 
 Le plan et les décisions sont dans [PLAN.md](PLAN.md).
 
@@ -35,7 +35,8 @@ npx serve .
 ## À vérifier pendant le test
 
 - Coller différentes formes de liens : `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`, ou l'identifiant seul.
-- Le fondu de 5 s entre deux pads, puis toucher un troisième pad pendant le fondu.
+- Le fondu de 5 s entre deux pads d'une même section, puis toucher un troisième pad pendant le fondu.
+- Un Mood et un Sound effect en même temps, et l'équilibre entre les deux faders.
 - Les publicités : connecté à YouTube Premium dans le même navigateur, il ne devrait pas y en avoir.
 - Une vidéo dont l'intégration est interdite : le pad doit passer en rouge sans couper le son en cours.
 - Recharger la page : les pads et le volume doivent être conservés.

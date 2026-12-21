@@ -3,41 +3,55 @@
 /*
  * Trames sonores — a YouTube soundboard for a tablet.
  *
- * One track plays at a time, looping. Tapping another pad crossfades:
- * the new track rises over FADE_MS while everything else falls from
- * wherever it is. The fade starts only once the new video actually plays,
- * so a slow or broken video never leaves a gap of silence.
+ * Two channels play side by side: "mood" and "sfx" (sound effects).
+ * Within a channel one track plays at a time, looping. Tapping another
+ * pad of that channel crossfades: the new track rises over FADE_MS while
+ * the channel's other tracks fall from wherever they are. The fade starts
+ * only once the new video actually plays, so a slow or broken video never
+ * leaves a gap of silence.
  *
- * Several hidden YouTube players ("decks") make the overlap possible.
+ * Each channel owns a few YouTube players ("decks") so tracks can overlap.
  */
 (function () {
   const FADE_MS = 5000;
-  const MAX_PADS = 12;
-  const DECK_COUNT = 3;
+  const MAX_PER_CHANNEL = 8;
+  const DECKS_PER_CHANNEL = 3;
   const TICK_MS = 50;
   const STORE_KEY = 'soundboard.v1';
   const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+  const CHANNEL_KEYS = ['mood', 'sfx'];
+
+  const $ = (id) => document.getElementById(id);
 
   // ---------- State ----------
 
   const state = loadState();
   let editing = false;
   let apiReady = false;
-  let current = null; // the deck that is (or is about to be) the one playing
-  const decks = [];
+
+  const channels = {};
+  CHANNEL_KEYS.forEach((key) => {
+    channels[key] = {
+      key,
+      decks: [],
+      current: null, // the deck that is (or is about to be) the one playing
+      stage: $('stage-' + key),
+      grid: $('grid-' + key),
+      now: $('now-' + key),
+      status: $('status-' + key),
+      fade: $('fade-' + key),
+      fader: $('volume-' + key),
+      faderValue: $('volumeValue-' + key),
+      flashUntil: 0,
+    };
+  });
+  const allDecks = () => CHANNEL_KEYS.flatMap((k) => channels[k].decks);
 
   // ---------- DOM ----------
 
-  const $ = (id) => document.getElementById(id);
-  const grid = $('grid');
-  const stage = $('stage');
-  const statusLabel = $('statusLabel');
-  const nowTitle = $('nowTitle');
-  const fadeFill = $('fadeFill');
+  const sections = $('sections');
   const editToggle = $('editToggle');
   const editLabel = $('editLabel');
-  const volume = $('volume');
-  const volumeValue = $('volumeValue');
   const dialog = $('padDialog');
   const form = $('padForm');
   const padName = $('padName');
@@ -49,23 +63,36 @@
   // ---------- Storage ----------
 
   function loadState() {
+    const fresh = { pads: [], volumes: { mood: 70, sfx: 70 } };
     try {
       const data = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (data && Array.isArray(data.pads)) {
-        return {
-          pads: data.pads
-            .filter((p) => p && typeof p.title === 'string' && VIDEO_ID.test(p.videoId))
-            .slice(0, MAX_PADS),
-          volume: clampVolume(data.volume),
-        };
-      }
-    } catch (e) { /* corrupted storage: start fresh */ }
-    return { pads: [], volume: 70 };
+      if (!data || !Array.isArray(data.pads)) return fresh;
+      const count = { mood: 0, sfx: 0 };
+      const pads = [];
+      data.pads.forEach((p) => {
+        if (!p || typeof p.title !== 'string' || !VIDEO_ID.test(p.videoId)) return;
+        // Pads saved before channels existed become mood pads.
+        const category = p.category === 'sfx' ? 'sfx' : 'mood';
+        if (count[category] >= MAX_PER_CHANNEL) return;
+        count[category]++;
+        pads.push({ ...p, category });
+      });
+      const v = data.volumes || {};
+      return {
+        pads,
+        volumes: {
+          mood: clampVolume(v.mood !== undefined ? v.mood : data.volume),
+          sfx: clampVolume(v.sfx),
+        },
+      };
+    } catch (e) {
+      return fresh; // corrupted storage: start fresh
+    }
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ pads: state.pads, volume: state.volume }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ pads: state.pads, volumes: state.volumes }));
     } catch (e) { /* storage full or disabled: keep working in memory */ }
   }
 
@@ -76,6 +103,14 @@
 
   function newId() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function padsOf(key) {
+    return state.pads.filter((p) => p.category === key);
+  }
+
+  function findPad(id) {
+    return state.pads.find((p) => p.id === id);
   }
 
   // ---------- YouTube links ----------
@@ -107,32 +142,35 @@
   // ---------- Players ----------
 
   window.onYouTubeIframeAPIReady = function () {
-    for (let i = 0; i < DECK_COUNT; i++) {
-      const holder = document.createElement('div');
-      holder.id = 'deck-' + i;
-      holder.className = 'deck';
-      stage.appendChild(holder);
-      const deck = { index: i, player: null, ready: false, padId: null, level: 0, target: 0, pending: false, fallback: null };
-      deck.player = new YT.Player(holder.id, {
-        width: '100%',
-        height: '100%',
-        playerVars: {
-          playsinline: 1,
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
-          rel: 0,
-          iv_load_policy: 3,
-          origin: location.origin,
-        },
-        events: {
-          onReady: () => onDeckReady(deck),
-          onStateChange: (e) => onDeckState(deck, e.data),
-          onError: (e) => onDeckError(deck, e.data),
-        },
-      });
-      decks.push(deck);
-    }
+    CHANNEL_KEYS.forEach((key) => {
+      const ch = channels[key];
+      for (let i = 0; i < DECKS_PER_CHANNEL; i++) {
+        const holder = document.createElement('div');
+        holder.id = 'deck-' + key + '-' + i;
+        holder.className = 'deck';
+        ch.stage.appendChild(holder);
+        const deck = { channel: ch, player: null, ready: false, padId: null, level: 0, target: 0, pending: false, fallback: null };
+        deck.player = new YT.Player(holder.id, {
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            playsinline: 1,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            rel: 0,
+            iv_load_policy: 3,
+            origin: location.origin,
+          },
+          events: {
+            onReady: () => onDeckReady(deck),
+            onStateChange: (e) => onDeckState(deck, e.data),
+            onError: () => onDeckError(deck),
+          },
+        });
+        ch.decks.push(deck);
+      }
+    });
   };
 
   function onDeckReady(deck) {
@@ -141,7 +179,7 @@
     iframe.classList.add('deck');
     iframe.setAttribute('tabindex', '-1');
     iframe.setAttribute('title', 'Lecteur YouTube');
-    if (decks.every((d) => d.ready)) {
+    if (allDecks().every((d) => d.ready)) {
       apiReady = true;
       renderStatus();
     }
@@ -159,15 +197,16 @@
   }
 
   function onDeckError(deck) {
+    const ch = deck.channel;
     const pad = findPad(deck.padId);
     if (pad) {
       pad.broken = true;
       saveState();
     }
     const fallback = deck.fallback;
-    const wasCurrent = current === deck;
+    const wasCurrent = ch.current === deck;
     stopDeck(deck);
-    if (wasCurrent && fallback && fallback.padId && fallback.target > 0) current = fallback;
+    if (wasCurrent && fallback && fallback.padId && fallback.target > 0) ch.current = fallback;
     renderGrid();
     renderStatus();
   }
@@ -179,55 +218,57 @@
     deck.target = 0;
     deck.pending = false;
     deck.fallback = null;
-    if (current === deck) current = null;
+    if (deck.channel.current === deck) deck.channel.current = null;
   }
 
   function applyVolume(deck) {
     if (!deck.ready) return;
     // Equal-power curve: the overlap sounds steady instead of dipping.
     const gain = Math.sin((deck.level * Math.PI) / 2);
-    deck.player.setVolume(Math.round(state.volume * gain));
+    deck.player.setVolume(Math.round(state.volumes[deck.channel.key] * gain));
   }
 
   // ---------- Playback ----------
 
   function pick(pad) {
     requestWakeLock();
+    const ch = channels[pad.category];
     if (!apiReady) {
-      flashStatus('Le lecteur YouTube se charge…');
+      flashStatus(ch, 'Le lecteur YouTube se charge…');
       return;
     }
     if (pad.broken) return;
 
-    // Tapping the lit pad fades to silence.
-    if (current && current.padId === pad.id) {
-      if (current.pending) stopDeck(current);
-      else current.target = 0;
-      current = null;
+    // Tapping the lit pad fades its channel to silence.
+    if (ch.current && ch.current.padId === pad.id) {
+      if (ch.current.pending) stopDeck(ch.current);
+      else ch.current.target = 0;
+      ch.current = null;
       startTicker();
+      renderLevels();
       renderStatus();
       return;
     }
 
     // A pad still fading out comes back up from where it is.
-    const fading = decks.find((d) => d.padId === pad.id && !d.pending);
+    const fading = ch.decks.find((d) => d.padId === pad.id && !d.pending);
     if (fading) {
-      if (current && current.pending) stopDeck(current);
-      current = fading;
+      if (ch.current && ch.current.pending) stopDeck(ch.current);
+      ch.current = fading;
       beginCrossfade(fading);
       renderLevels();
       return;
     }
 
     // A pad tapped earlier that has not started yet is dropped.
-    let fallback = current;
-    if (current && current.pending) {
-      fallback = current.fallback;
-      stopDeck(current);
+    let fallback = ch.current;
+    if (ch.current && ch.current.pending) {
+      fallback = ch.current.fallback;
+      stopDeck(ch.current);
     }
 
-    const deck = decks.find((d) => !d.padId) ||
-      decks.slice().sort((a, b) => a.level - b.level)[0];
+    const deck = ch.decks.find((d) => !d.padId) ||
+      ch.decks.slice().sort((a, b) => a.level - b.level)[0];
     if (deck.padId) stopDeck(deck);
 
     deck.padId = pad.id;
@@ -237,20 +278,20 @@
     deck.fallback = fallback && fallback.padId ? fallback : null;
     deck.player.setVolume(0);
     deck.player.loadVideoById({ videoId: pad.videoId, startSeconds: 0 });
-    current = deck;
+    ch.current = deck;
     renderLevels();
     renderStatus();
   }
 
   function beginCrossfade(deck) {
+    const ch = deck.channel;
     deck.pending = false;
     deck.fallback = null;
-    if (current !== deck) {
-      // Superseded while loading (should not happen, but stay safe).
-      deck.target = 0;
+    if (ch.current !== deck) {
+      deck.target = 0; // superseded while loading
     } else {
       deck.target = 1;
-      decks.forEach((d) => { if (d !== deck && d.padId) d.target = 0; });
+      ch.decks.forEach((d) => { if (d !== deck && d.padId) d.target = 0; });
     }
     startTicker();
     renderStatus();
@@ -270,7 +311,7 @@
     const step = (now - lastTick) / FADE_MS;
     lastTick = now;
     let moving = false;
-    decks.forEach((d) => {
+    allDecks().forEach((d) => {
       if (!d.padId || d.pending) return;
       if (d.level < d.target) d.level = Math.min(d.target, d.level + step);
       else if (d.level > d.target) d.level = Math.max(d.target, d.level - step);
@@ -287,65 +328,60 @@
   }
 
   function stopPad(padId) {
-    decks.forEach((d) => { if (d.padId === padId) stopDeck(d); });
+    allDecks().forEach((d) => { if (d.padId === padId) stopDeck(d); });
   }
 
   // ---------- Rendering ----------
 
   const padEls = new Map();
 
-  function findPad(id) {
-    return state.pads.find((p) => p.id === id);
-  }
-
   function renderGrid() {
-    grid.textContent = '';
     padEls.clear();
-    grid.classList.toggle('is-editing', editing);
+    sections.classList.toggle('is-editing', editing);
 
-    state.pads.forEach((pad, i) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'pad' + (pad.broken ? ' is-broken' : '');
-      el.dataset.id = pad.id;
+    CHANNEL_KEYS.forEach((key) => {
+      const grid = channels[key].grid;
+      grid.textContent = '';
+      const pads = padsOf(key);
 
-      const num = document.createElement('span');
-      num.className = 'pad-num';
-      num.textContent = String(i + 1).padStart(2, '0');
+      pads.forEach((pad, i) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'pad' + (pad.broken ? ' is-broken' : '');
+        el.dataset.id = pad.id;
 
-      const body = document.createElement('span');
-      body.className = 'pad-body';
-      const title = document.createElement('span');
-      title.className = 'pad-title';
-      title.textContent = pad.title;
-      body.appendChild(title);
-      if (pad.broken) {
-        const err = document.createElement('span');
-        err.className = 'pad-error';
-        err.textContent = 'Vidéo indisponible';
-        body.appendChild(err);
+        const num = document.createElement('span');
+        num.className = 'pad-num';
+        num.textContent = String(i + 1).padStart(2, '0');
+
+        const body = document.createElement('span');
+        body.className = 'pad-body';
+        const title = document.createElement('span');
+        title.className = 'pad-title';
+        title.textContent = pad.title;
+        body.appendChild(title);
+        if (pad.broken) {
+          const err = document.createElement('span');
+          err.className = 'pad-error';
+          err.textContent = 'Vidéo indisponible';
+          body.appendChild(err);
+        }
+
+        el.append(num, body);
+        grid.appendChild(el);
+        padEls.set(pad.id, el);
+      });
+
+      if ((editing || pads.length === 0) && pads.length < MAX_PER_CHANNEL) {
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'pad-add';
+        add.dataset.action = 'add';
+        add.dataset.channel = key;
+        add.innerHTML = '<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter un pad</span>';
+        grid.appendChild(add);
       }
-
-      el.append(num, body);
-      grid.appendChild(el);
-      padEls.set(pad.id, el);
     });
-
-    if ((editing || state.pads.length === 0) && state.pads.length < MAX_PADS) {
-      const add = document.createElement('button');
-      add.type = 'button';
-      add.className = 'pad-add';
-      add.dataset.action = 'add';
-      add.innerHTML = '<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter un pad</span>';
-      grid.appendChild(add);
-    }
-
-    if (state.pads.length === 0) {
-      const empty = document.createElement('p');
-      empty.className = 'empty';
-      empty.textContent = 'Aucun pad pour l’instant. Ajoutez une trame sonore avec un lien YouTube.';
-      grid.appendChild(empty);
-    }
 
     renderLevels();
   }
@@ -353,66 +389,73 @@
   function renderLevels() {
     const levels = new Map();
     const loading = new Set();
-    decks.forEach((d) => {
+    const lit = new Set();
+    allDecks().forEach((d) => {
       if (!d.padId) return;
       if (d.pending) loading.add(d.padId);
       levels.set(d.padId, Math.max(levels.get(d.padId) || 0, d.level));
     });
+    CHANNEL_KEYS.forEach((k) => { const c = channels[k].current; if (c) lit.add(c.padId); });
+
     padEls.forEach((el, id) => {
       const level = levels.get(id) || 0;
       el.style.setProperty('--level', level.toFixed(3));
       el.classList.toggle('is-lit', level > 0);
       el.classList.toggle('is-bright', level > 0.5);
       el.classList.toggle('is-loading', loading.has(id));
-      el.setAttribute('aria-pressed', current && current.padId === id ? 'true' : 'false');
+      el.setAttribute('aria-pressed', lit.has(id) ? 'true' : 'false');
     });
 
-    let front = current && !current.pending ? current : null;
-    if (!front) {
-      decks.forEach((d) => { if (d.padId && !d.pending && (!front || d.level > front.level)) front = d; });
-    }
-    decks.forEach((d) => {
-      const iframe = d.ready ? d.player.getIframe() : null;
-      if (iframe) iframe.classList.toggle('is-front', d === front);
+    CHANNEL_KEYS.forEach((key) => {
+      const ch = channels[key];
+      let front = ch.current && !ch.current.pending ? ch.current : null;
+      if (!front) {
+        ch.decks.forEach((d) => { if (d.padId && !d.pending && (!front || d.level > front.level)) front = d; });
+      }
+      ch.decks.forEach((d) => {
+        const iframe = d.ready ? d.player.getIframe() : null;
+        if (iframe) iframe.classList.toggle('is-front', d === front);
+      });
+      ch.stage.classList.toggle('has-video', !!front);
     });
-    stage.classList.toggle('has-video', !!front);
   }
 
-  let flashUntil = 0;
-
-  function flashStatus(text) {
-    statusLabel.textContent = text;
-    flashUntil = performance.now() + 2000;
+  function flashStatus(ch, text) {
+    ch.status.textContent = text;
+    ch.flashUntil = performance.now() + 2000;
     setTimeout(renderStatus, 2100);
   }
 
   function renderStatus() {
-    const remaining = decks.reduce((m, d) => (d.padId && !d.pending ? Math.max(m, Math.abs(d.target - d.level)) : m), 0);
-    const pad = current ? findPad(current.padId) : null;
-    let label;
-    let fill;
+    CHANNEL_KEYS.forEach((key) => {
+      const ch = channels[key];
+      const remaining = ch.decks.reduce((m, d) => (d.padId && !d.pending ? Math.max(m, Math.abs(d.target - d.level)) : m), 0);
+      const pad = ch.current ? findPad(ch.current.padId) : null;
+      let label;
+      let fill;
 
-    if (editing) {
-      label = 'Mode édition · touchez un pad pour le modifier';
-      fill = 0;
-    } else if (current && current.pending) {
-      label = 'Chargement…';
-      fill = 0;
-    } else if (remaining > 0.001) {
-      const seconds = Math.ceil(remaining * FADE_MS / 100) / 10;
-      label = 'Fondu enchaîné · ' + seconds.toFixed(1).replace('.', ',') + ' s';
-      fill = 1 - remaining;
-    } else if (current) {
-      label = 'En lecture · en boucle';
-      fill = 1;
-    } else {
-      label = apiReady ? 'Touchez un pad' : 'Chargement du lecteur…';
-      fill = 0;
-    }
+      if (editing) {
+        label = 'Mode édition';
+        fill = 0;
+      } else if (ch.current && ch.current.pending) {
+        label = 'Chargement…';
+        fill = 0;
+      } else if (remaining > 0.001) {
+        const seconds = Math.ceil(remaining * FADE_MS / 100) / 10;
+        label = 'Fondu · ' + seconds.toFixed(1).replace('.', ',') + ' s';
+        fill = 1 - remaining;
+      } else if (ch.current) {
+        label = 'En boucle';
+        fill = 1;
+      } else {
+        label = apiReady ? '' : 'Chargement du lecteur…';
+        fill = 0;
+      }
 
-    if (performance.now() >= flashUntil) statusLabel.textContent = label;
-    nowTitle.textContent = pad ? pad.title : 'Silence';
-    fadeFill.style.width = Math.round(fill * 100) + '%';
+      if (performance.now() >= ch.flashUntil) ch.status.textContent = label;
+      ch.now.textContent = pad ? pad.title : 'Silence';
+      ch.fade.style.width = Math.round(fill * 100) + '%';
+    });
   }
 
   // ---------- Edit mode ----------
@@ -427,9 +470,14 @@
     renderStatus();
   }
 
-  function openDialog(pad) {
+  function setCategoryChoice(key) {
+    form.elements.category.value = key;
+  }
+
+  function openDialog(pad, category) {
     editingPadId = pad ? pad.id : null;
     dialogTitle.textContent = pad ? 'Modifier le pad' : 'Nouveau pad';
+    setCategoryChoice(pad ? pad.category : category || 'mood');
     padName.value = pad ? pad.title : '';
     padUrl.value = pad ? 'https://www.youtube.com/watch?v=' + pad.videoId : '';
     formError.textContent = '';
@@ -442,6 +490,9 @@
     e.preventDefault();
     const title = padName.value.trim();
     const videoId = parseVideoId(padUrl.value);
+    const category = form.elements.category.value === 'sfx' ? 'sfx' : 'mood';
+    const pad = editingPadId && findPad(editingPadId);
+
     if (!title) {
       formError.textContent = 'Donnez un nom au pad.';
       padName.focus();
@@ -452,16 +503,26 @@
       padUrl.focus();
       return;
     }
-    const pad = editingPadId && findPad(editingPadId);
+    if ((!pad || pad.category !== category) && padsOf(category).length >= MAX_PER_CHANNEL) {
+      formError.textContent = 'Cette catégorie est pleine (' + MAX_PER_CHANNEL + ' pads au maximum).';
+      return;
+    }
+
     if (pad) {
+      if (pad.videoId !== videoId || pad.category !== category) stopPad(pad.id);
       if (pad.videoId !== videoId) {
-        stopPad(pad.id);
         pad.videoId = videoId;
         delete pad.broken;
       }
+      if (pad.category !== category) {
+        // Moving to another channel puts the pad at the end of it.
+        state.pads = state.pads.filter((p) => p !== pad);
+        pad.category = category;
+        state.pads.push(pad);
+      }
       pad.title = title;
-    } else if (state.pads.length < MAX_PADS) {
-      state.pads.push({ id: newId(), title, videoId });
+    } else {
+      state.pads.push({ id: newId(), title, videoId, category });
     }
     saveState();
     dialog.close();
@@ -490,13 +551,14 @@
   let drag = null;
   let suppressClick = false;
 
-  grid.addEventListener('click', (e) => {
+  sections.addEventListener('click', (e) => {
     if (suppressClick) {
       suppressClick = false;
       return;
     }
-    if (e.target.closest('[data-action="add"]')) {
-      openDialog(null);
+    const add = e.target.closest('[data-action="add"]');
+    if (add) {
+      openDialog(null, add.dataset.channel);
       return;
     }
     const el = e.target.closest('.pad');
@@ -507,12 +569,12 @@
     else pick(pad);
   });
 
-  grid.addEventListener('pointerdown', (e) => {
+  sections.addEventListener('pointerdown', (e) => {
     requestWakeLock();
     if (!editing) return;
     const el = e.target.closest('.pad');
     if (!el) return;
-    drag = { el, id: el.dataset.id, x: e.clientX, y: e.clientY, active: false, over: null };
+    drag = { el, id: el.dataset.id, grid: el.parentElement, x: e.clientX, y: e.clientY, active: false, over: null };
   });
 
   window.addEventListener('pointermove', (e) => {
@@ -525,7 +587,8 @@
     e.preventDefault();
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const over = hit && hit.closest('.pad');
-    const target = over && over !== drag.el ? over : null;
+    // Pads only move within their own section.
+    const target = over && over !== drag.el && over.parentElement === drag.grid ? over : null;
     if (drag.over && drag.over !== target) drag.over.classList.remove('is-drop-target');
     if (target) target.classList.add('is-drop-target');
     drag.over = target;
@@ -558,13 +621,16 @@
 
   // ---------- Volume ----------
 
-  volume.value = state.volume;
-  volumeValue.textContent = state.volume;
-  volume.addEventListener('input', () => {
-    state.volume = clampVolume(volume.value);
-    volumeValue.textContent = state.volume;
-    decks.forEach((d) => { if (d.padId && !d.pending) applyVolume(d); });
-    saveState();
+  CHANNEL_KEYS.forEach((key) => {
+    const ch = channels[key];
+    ch.fader.value = state.volumes[key];
+    ch.faderValue.textContent = state.volumes[key];
+    ch.fader.addEventListener('input', () => {
+      state.volumes[key] = clampVolume(ch.fader.value);
+      ch.faderValue.textContent = state.volumes[key];
+      ch.decks.forEach((d) => { if (d.padId && !d.pending) applyVolume(d); });
+      saveState();
+    });
   });
 
   // ---------- Keep the screen on ----------
@@ -591,6 +657,6 @@
 
   // Tell the user if YouTube never loads (offline, blocked).
   setTimeout(() => {
-    if (!apiReady) flashStatus('YouTube ne répond pas · vérifiez la connexion');
+    if (!apiReady) CHANNEL_KEYS.forEach((k) => flashStatus(channels[k], 'YouTube ne répond pas'));
   }, 10000);
 })();
