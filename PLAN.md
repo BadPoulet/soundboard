@@ -33,6 +33,14 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **Effets** : sons courts joués une fois, par-dessus le reste.
 - **Verrou** : bloque les touches pendant la séance pour éviter les fausses manipulations.
 
+## Cible : tablette Android (Chrome)
+
+- **PWA bien supportée** : « Installer l'application » depuis Chrome, s'ouvre en plein écran comme une app.
+- **Écran toujours allumé** pendant la séance via l'API Wake Lock (bouton dans l'app).
+- Plusieurs lecteurs YouTube peuvent jouer en même temps dans Chrome Android : à confirmer sur la tablette (nombre max, chauffe, batterie).
+- Mettre l'app en **plein écran** et désactiver le geste « retour » accidentel autant que possible (mode verrouillé).
+- Hébergement simple : **GitHub Pages** depuis ce dépôt (HTTPS requis pour la PWA).
+
 ## Architecture proposée
 
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
@@ -45,7 +53,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 
 ## Étapes
 
-1. **Preuve de concept** : un pad = un videoId + début/fin. Valider sur la tablette : latence, lecture simultanée, comportement en arrière-plan.
+1. **Preuve de concept** (une page hébergée sur GitHub Pages) : 1 musique + 3 ambiances + 2 effets en même temps, début/fin, boucle, fondu par `setVolume`. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
 2. **MVP** : grille de pads, ajout par lien YouTube collé, édition (nom, couleur, extrait, mode), plusieurs boards, sauvegarde locale, installation en PWA.
 3. **Confort** : fondus, volume par pad et volume général, « Tout arrêter », mode verrouillé contre les fausses touches, glisser-déposer pour réordonner.
 4. **Plus tard** : recherche YouTube intégrée (clé API), synchro entre appareils, raccourcis clavier/MIDI, télécommande depuis le téléphone.
@@ -54,5 +62,5 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 
 - Usage principal : **jeu de rôle** (décidé).
 - Combien d'ambiances simultanées au maximum ? (limite de lecteurs sur tablette à mesurer)
-- Quelle tablette (iPad ou Android) et dans quel navigateur ?
+- Tablette : **Android, Chrome** (décidé).
 - Boards à partager avec d'autres personnes ?
