@@ -23,6 +23,16 @@ Maquettes (à raffiner) : https://claude.ai/artifact/LmDUWSuMfYc3pYykZn2Kv1
 - Lecture multiple = un lecteur caché/miniature par piste active. iPadOS limite le nombre de lecteurs simultanés : à tester tôt.
 - Une connexion internet est obligatoire.
 
+## Orientation retenue : jeu de rôle
+
+L'écran principal devient une **table de jeu** en trois couches, avec des scènes au-dessus :
+
+- **Scènes** (Taverne, Voyage, Camp, Donjon, Combat…) : un tap lance la musique et les ambiances associées.
+- **Musique** : une seule piste à la fois ; changer de piste fait un fondu enchaîné.
+- **Ambiances** : plusieurs couches en même temps (pluie + vent + feu), chacune avec son volume.
+- **Effets** : sons courts joués une fois, par-dessus le reste.
+- **Verrou** : bloque les touches pendant la séance pour éviter les fausses manipulations.
+
 ## Architecture proposée
 
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
@@ -30,7 +40,8 @@ Maquettes (à raffiner) : https://claude.ai/artifact/LmDUWSuMfYc3pYykZn2Kv1
 - Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
 - Modèle :
   - `Board { id, name, pads[] }`
-  - `Pad { id, label, videoId, start, end, mode: once|loop|hold, volume, fadeIn, fadeOut, color, category }`
+  - `Pad { id, label, videoId, start, end, mode: once|loop|hold, volume, fadeIn, fadeOut, color, layer: music|ambience|fx }`
+  - `Scene { id, name, music: padId, ambiences: [{ padId, volume }] }`
 
 ## Étapes
 
@@ -41,7 +52,7 @@ Maquettes (à raffiner) : https://claude.ai/artifact/LmDUWSuMfYc3pYykZn2Kv1
 
 ## Questions ouvertes
 
-- Usage principal : jeu de rôle, stream, soirée, scène, enseignement ?
-- Faut-il jouer plusieurs sons en même temps (ambiance + effets) ?
+- Usage principal : **jeu de rôle** (décidé).
+- Combien d'ambiances simultanées au maximum ? (limite de lecteurs sur tablette à mesurer)
 - Quelle tablette (iPad ou Android) et dans quel navigateur ?
 - Boards à partager avec d'autres personnes ?
