@@ -1,6 +1,17 @@
 # Soundboard YouTube — plan v0
 
-Une app pour tablette : une grille de « pads ». Chaque pad lance un extrait d'une vidéo YouTube.
+Une app pour tablette Android, pour le jeu de rôle : on colle des liens YouTube et chacun devient une « trame sonore » qui joue en boucle, avec son propre volume.
+
+## Périmètre v1 (retenu)
+
+- Coller un lien YouTube → une carte s'ajoute.
+- Chaque carte : le lecteur YouTube, lecture/pause, un curseur de volume, retirer.
+- Lecture **automatique** dès l'ajout, **en boucle** sans fin.
+- Plusieurs trames peuvent jouer en même temps (ex. : taverne + pluie).
+- Volume général et « Tout mettre en pause ».
+- La liste est gardée sur la tablette (rien à refaire à la prochaine séance).
+
+Tout le reste (extraits début/fin, scènes, effets, fondus, catégories) est mis de côté.
 
 Maquettes (à raffiner) : https://claude.ai/artifact/LmDUWSuMfYc3pYykZn2Kv1
 
@@ -46,21 +57,21 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
 - Front : Vite + TypeScript + (Svelte ou React). Pas de backend en v1.
 - Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
-- Modèle :
-  - `Board { id, name, pads[] }`
-  - `Pad { id, label, videoId, start, end, mode: once|loop|hold, volume, fadeIn, fadeOut, color, layer: music|ambience|fx }`
-  - `Scene { id, name, music: padId, ambiences: [{ padId, volume }] }`
+- Modèle v1 : `Track { id, videoId, title, volume, playing }`, stocké dans `localStorage`.
+- Boucle : à la fin de la vidéo (`ENDED`), retour à 0 et relecture.
+- Lecture automatique : Chrome Android l'autorise pour une app installée sur l'écran d'accueil ; sinon, un tap « Démarrer la séance » au lancement suffit.
 
 ## Étapes
 
-1. **Preuve de concept** (une page hébergée sur GitHub Pages) : 1 musique + 3 ambiances + 2 effets en même temps, début/fin, boucle, fondu par `setVolume`. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
-2. **MVP** : grille de pads, ajout par lien YouTube collé, édition (nom, couleur, extrait, mode), plusieurs boards, sauvegarde locale, installation en PWA.
-3. **Confort** : fondus, volume par pad et volume général, « Tout arrêter », mode verrouillé contre les fausses touches, glisser-déposer pour réordonner.
-4. **Plus tard** : recherche YouTube intégrée (clé API), synchro entre appareils, raccourcis clavier/MIDI, télécommande depuis le téléphone.
+1. **Preuve de concept** (une page sur GitHub Pages) : 3 ou 4 trames en même temps, en boucle, volume par trame. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
+2. **v1** : le périmètre ci-dessus, installable en PWA, hébergé sur GitHub Pages.
+3. **Plus tard, si le besoin se fait sentir** : scènes, effets ponctuels, extraits début/fin, fondus, plusieurs listes.
 
 ## Questions ouvertes
 
 - Usage principal : **jeu de rôle** (décidé).
-- Combien d'ambiances simultanées au maximum ? (limite de lecteurs sur tablette à mesurer)
+- Périmètre : **version simple** (décidé).
+- Combien de trames simultanées au maximum ? (à mesurer sur la tablette)
+- Publicités avec YouTube Premium dans un lecteur intégré : à vérifier sur la tablette.
 - Tablette : **Android, Chrome** (décidé).
 - Boards à partager avec d'autres personnes ?
