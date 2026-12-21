@@ -1,15 +1,17 @@
 # Soundboard YouTube — plan v0
 
-Une app pour tablette Android, pour le jeu de rôle : on colle des liens YouTube et chacun devient une « trame sonore » qui joue en boucle, avec son propre volume.
+Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, façon contrôleur DJ. Chaque pad est une trame sonore YouTube qui joue en boucle ; un seul son à la fois, avec un fondu enchaîné.
 
 ## Périmètre v1 (retenu)
 
-- Coller un lien YouTube → une carte s'ajoute.
-- Chaque carte : le lecteur YouTube, lecture/pause, un curseur de volume, retirer.
-- Lecture **automatique** dès l'ajout, **en boucle** sans fin.
-- Plusieurs trames peuvent jouer en même temps (ex. : taverne + pluie).
-- Volume général et « Tout mettre en pause ».
-- La liste est gardée sur la tablette (rien à refaire à la prochaine séance).
+- Ajouter un pad : coller un lien YouTube et donner un nom court.
+- **Un seul son à la fois.** Un tap sur un pad : le son en cours baisse sur **5 s** pendant que le nouveau monte sur **5 s** (fondu enchaîné).
+- Un tap sur le pad allumé : fondu vers le silence.
+- Le son joue **en boucle** sans fin.
+- Un seul volume général (fader).
+- Le lecteur YouTube reste visible à côté des pads (YouTube impose au moins 200 × 200 px).
+- Visuel épuré : gros pads sombres, le pad actif s'allume.
+- Les pads sont gardés sur la tablette (rien à refaire à la prochaine séance).
 
 Tout le reste (extraits début/fin, scènes, effets, fondus, catégories) est mis de côté.
 
@@ -57,13 +59,14 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
 - Front : Vite + TypeScript + (Svelte ou React). Pas de backend en v1.
 - Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
-- Modèle v1 : `Track { id, videoId, title, volume, playing }`, stocké dans `localStorage`.
+- Modèle v1 : `Pad { id, videoId, title }` + `volume` général, stocké dans `localStorage`.
+- Fondu enchaîné : deux lecteurs YouTube (A et B) ; on lance le nouveau sur le lecteur libre et on fait varier les deux volumes en sens inverse avec `setVolume` pendant 5 s, puis on met l'ancien en pause.
 - Boucle : à la fin de la vidéo (`ENDED`), retour à 0 et relecture.
 - Lecture automatique : Chrome Android l'autorise pour une app installée sur l'écran d'accueil ; sinon, un tap « Démarrer la séance » au lancement suffit.
 
 ## Étapes
 
-1. **Preuve de concept** (une page sur GitHub Pages) : 3 ou 4 trames en même temps, en boucle, volume par trame. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
+1. **Preuve de concept** (une page sur GitHub Pages) : 3 ou 4 pads, fondu enchaîné de 5 s, boucle. Mesurer sur la tablette : délai au tap, nombre de lecteurs simultanés, publicités, écran qui se met en veille.
 2. **v1** : le périmètre ci-dessus, installable en PWA, hébergé sur GitHub Pages.
 3. **Plus tard, si le besoin se fait sentir** : scènes, effets ponctuels, extraits début/fin, fondus, plusieurs listes.
 
@@ -71,7 +74,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 
 - Usage principal : **jeu de rôle** (décidé).
 - Périmètre : **version simple** (décidé).
-- Combien de trames simultanées au maximum ? (à mesurer sur la tablette)
+- Un seul son à la fois, fondu enchaîné de 5 s (décidé).
 - Publicités avec YouTube Premium dans un lecteur intégré : à vérifier sur la tablette.
 - Tablette : **Android, Chrome** (décidé).
 - Boards à partager avec d'autres personnes ?
