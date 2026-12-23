@@ -13,6 +13,7 @@ Une app pour tablette Android, pour le jeu de rôle : une grille de gros pads, f
 - **Écran toujours allumé** tant que l'app est ouverte (Wake Lock).
 - Vidéo supprimée ou non intégrable : le pad s'affiche en rouge « Vidéo indisponible » et le son en cours continue.
 - Le son joue **en boucle** sans fin.
+- **Plusieurs liens par pad** (un par ligne, 50 max) : au tap, un morceau au hasard, puis les suivants dans l'ordre, en boucle. Un lien cassé est sauté ; le pad ne passe en rouge que si tous ses liens échouent.
 - Un fader de volume par section.
 - Un lecteur YouTube visible par section, à côté des pads (YouTube impose au moins 200 × 200 px).
 - Visuel épuré : gros pads sombres, le pad actif s'allume.
@@ -64,7 +65,7 @@ L'écran principal devient une **table de jeu** en trois couches, avec des scèn
 - **PWA** (Progressive Web App) : un seul code, installable sur l'écran d'accueil iPad/Android, plein écran, pas de store.
 - Front : Vite + TypeScript + (Svelte ou React). Pas de backend en v1.
 - Données en local (IndexedDB) + **import/export JSON** pour sauvegarder et partager les boards.
-- Modèle v1 : `Pad { id, videoId, title, category: mood|sfx }` + `volumes { mood, sfx }`, stocké dans `localStorage`.
+- Modèle v1 : `Pad { id, videoIds[], title, category: mood|sfx }` + `volumes { mood, sfx }`, stocké dans `localStorage`.
 - Fondu enchaîné : deux lecteurs YouTube (A et B) ; on lance le nouveau sur le lecteur libre et on fait varier les deux volumes en sens inverse avec `setVolume` pendant 5 s, puis on met l'ancien en pause.
 - Boucle : à la fin de la vidéo (`ENDED`), retour à 0 et relecture.
 - Lecture automatique : Chrome Android l'autorise pour une app installée sur l'écran d'accueil ; sinon, un tap « Démarrer la séance » au lancement suffit.

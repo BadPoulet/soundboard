@@ -19,6 +19,7 @@
   const TICK_MS = 50;
   const STORE_KEY = 'soundboard.v1';
   const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+  const MAX_LINKS = 50;
   const CHANNEL_KEYS = ['mood', 'sfx'];
 
   const $ = (id) => document.getElementById(id);
@@ -70,12 +71,18 @@
       const count = { mood: 0, sfx: 0 };
       const pads = [];
       data.pads.forEach((p) => {
-        if (!p || typeof p.title !== 'string' || !VIDEO_ID.test(p.videoId)) return;
+        if (!p || typeof p.title !== 'string') return;
+        // Pads saved with a single link get a list of one.
+        const ids = Array.isArray(p.videoIds) ? p.videoIds : [p.videoId];
+        const videoIds = ids.filter((id) => VIDEO_ID.test(id)).slice(0, MAX_LINKS);
+        if (!videoIds.length) return;
         // Pads saved before channels existed become mood pads.
         const category = p.category === 'sfx' ? 'sfx' : 'mood';
         if (count[category] >= MAX_PER_CHANNEL) return;
         count[category]++;
-        pads.push({ ...p, category });
+        const pad = { ...p, videoIds, category };
+        delete pad.videoId;
+        pads.push(pad);
       });
       const v = data.volumes || {};
       return {
@@ -188,9 +195,16 @@
   function onDeckState(deck, s) {
     if (!deck.padId) return;
     if (s === YT.PlayerState.ENDED) {
-      // Loop forever.
-      deck.player.seekTo(0, true);
-      deck.player.playVideo();
+      const pad = findPad(deck.padId);
+      if (pad && pad.videoIds.length > 1) {
+        // Play the pad's next track, wrapping around: an endless playlist.
+        playTrack(deck, nextTrack(pad, deck, deck.track));
+        renderStatus();
+      } else {
+        // A single track loops forever.
+        deck.player.seekTo(0, true);
+        deck.player.playVideo();
+      }
     } else if (s === YT.PlayerState.PLAYING && deck.pending) {
       beginCrossfade(deck);
     }
@@ -199,6 +213,15 @@
   function onDeckError(deck) {
     const ch = deck.channel;
     const pad = findPad(deck.padId);
+    // One bad link in a list: skip to the next track that has not failed.
+    if (pad && deck.failed) {
+      deck.failed.add(deck.track);
+      if (deck.failed.size < pad.videoIds.length) {
+        playTrack(deck, nextTrack(pad, deck, deck.track));
+        renderStatus();
+        return;
+      }
+    }
     if (pad) {
       pad.broken = true;
       saveState();
@@ -218,7 +241,26 @@
     deck.target = 0;
     deck.pending = false;
     deck.fallback = null;
+    deck.track = 0;
+    deck.failed = null;
     if (deck.channel.current === deck) deck.channel.current = null;
+  }
+
+  // The index after `from` in the pad's list, skipping links that failed.
+  function nextTrack(pad, deck, from) {
+    const n = pad.videoIds.length;
+    for (let step = 1; step <= n; step++) {
+      const i = (from + step) % n;
+      if (!deck.failed || !deck.failed.has(i)) return i;
+    }
+    return from;
+  }
+
+  function playTrack(deck, index) {
+    const pad = findPad(deck.padId);
+    if (!pad) return;
+    deck.track = index;
+    deck.player.loadVideoById({ videoId: pad.videoIds[index], startSeconds: 0 });
   }
 
   function applyVolume(deck) {
@@ -276,8 +318,10 @@
     deck.target = 0;
     deck.pending = true;
     deck.fallback = fallback && fallback.padId ? fallback : null;
+    deck.failed = new Set();
     deck.player.setVolume(0);
-    deck.player.loadVideoById({ videoId: pad.videoId, startSeconds: 0 });
+    // Start on a random track; the following ones play in order after it.
+    playTrack(deck, Math.floor(Math.random() * pad.videoIds.length));
     ch.current = deck;
     renderLevels();
     renderStatus();
@@ -353,6 +397,12 @@
         const num = document.createElement('span');
         num.className = 'pad-num';
         num.textContent = String(i + 1).padStart(2, '0');
+        if (pad.videoIds.length > 1) {
+          const count = document.createElement('span');
+          count.className = 'pad-count';
+          count.textContent = pad.videoIds.length + ' morceaux';
+          num.appendChild(count);
+        }
 
         const body = document.createElement('span');
         body.className = 'pad-body';
@@ -444,6 +494,9 @@
         const seconds = Math.ceil(remaining * FADE_MS / 100) / 10;
         label = 'Fondu · ' + seconds.toFixed(1).replace('.', ',') + ' s';
         fill = 1 - remaining;
+      } else if (ch.current && pad && pad.videoIds.length > 1) {
+        label = 'Morceau ' + (ch.current.track + 1) + '/' + pad.videoIds.length + ' · enchaînement';
+        fill = 1;
       } else if (ch.current) {
         label = 'En boucle';
         fill = 1;
@@ -479,7 +532,7 @@
     dialogTitle.textContent = pad ? 'Modifier le pad' : 'Nouveau pad';
     setCategoryChoice(pad ? pad.category : category || 'mood');
     padName.value = pad ? pad.title : '';
-    padUrl.value = pad ? 'https://www.youtube.com/watch?v=' + pad.videoId : '';
+    padUrl.value = pad ? pad.videoIds.map((id) => 'https://www.youtube.com/watch?v=' + id).join('\n') : '';
     formError.textContent = '';
     deleteBtn.hidden = !pad;
     dialog.showModal();
@@ -489,7 +542,14 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const title = padName.value.trim();
-    const videoId = parseVideoId(padUrl.value);
+    const lines = padUrl.value.split(/[\n,]+/).map((l) => l.trim()).filter(Boolean);
+    const videoIds = [];
+    const bad = [];
+    lines.forEach((line) => {
+      const id = parseVideoId(line);
+      if (!id) bad.push(line);
+      else if (!videoIds.includes(id)) videoIds.push(id);
+    });
     const category = form.elements.category.value === 'sfx' ? 'sfx' : 'mood';
     const pad = editingPadId && findPad(editingPadId);
 
@@ -498,8 +558,18 @@
       padName.focus();
       return;
     }
-    if (!videoId) {
-      formError.textContent = 'Ce lien YouTube n’est pas reconnu.';
+    if (bad.length) {
+      formError.textContent = (bad.length > 1 ? 'Liens non reconnus : ' : 'Lien non reconnu : ') + bad.slice(0, 2).join(', ') + (bad.length > 2 ? '…' : '');
+      padUrl.focus();
+      return;
+    }
+    if (!videoIds.length) {
+      formError.textContent = 'Ajoutez au moins un lien YouTube.';
+      padUrl.focus();
+      return;
+    }
+    if (videoIds.length > MAX_LINKS) {
+      formError.textContent = 'Un pad peut contenir ' + MAX_LINKS + ' liens au maximum.';
       padUrl.focus();
       return;
     }
@@ -509,9 +579,10 @@
     }
 
     if (pad) {
-      if (pad.videoId !== videoId || pad.category !== category) stopPad(pad.id);
-      if (pad.videoId !== videoId) {
-        pad.videoId = videoId;
+      const linksChanged = pad.videoIds.join() !== videoIds.join();
+      if (linksChanged || pad.category !== category) stopPad(pad.id);
+      if (linksChanged) {
+        pad.videoIds = videoIds;
         delete pad.broken;
       }
       if (pad.category !== category) {
@@ -522,7 +593,7 @@
       }
       pad.title = title;
     } else {
-      state.pads.push({ id: newId(), title, videoId, category });
+      state.pads.push({ id: newId(), title, videoIds, category });
     }
     saveState();
     dialog.close();

@@ -80,8 +80,9 @@
         <input id="padName" name="name" type="text" maxlength="24" required autocomplete="off" placeholder="Taverne">
       </label>
       <label class="field">
-        <span>Lien YouTube</span>
-        <input id="padUrl" name="url" type="text" inputmode="url" spellcheck="false" autocapitalize="off" required autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
+        <span>Liens YouTube · un par ligne</span>
+        <textarea id="padUrl" name="url" rows="4" inputmode="url" spellcheck="false" autocapitalize="off" required autocomplete="off" placeholder="https://www.youtube.com/watch?v=…&#10;https://youtu.be/…"></textarea>
+        <span class="field-hint">Avec plusieurs liens, le pad commence par un morceau au hasard puis enchaîne les suivants en boucle.</span>
       </label>
       <p class="form-error" id="formError" role="alert"></p>
       <div class="sheet-actions">

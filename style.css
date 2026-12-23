@@ -249,7 +249,8 @@ button, input { font: inherit; color: inherit; }
 .pad.is-bright { color: #12100A; }
 .pad:active { transform: translateY(1px); }
 
-.pad-num { font-size: 13px; font-weight: 600; opacity: 0.6; }
+.pad-num { font-size: 13px; font-weight: 600; opacity: 0.6; display: flex; gap: 8px; }
+.pad-count { font-weight: 500; }
 .pad-body { display: flex; flex-direction: column; gap: 4px; }
 .pad-title {
   font-family: 'Space Grotesk', Inter, sans-serif;
@@ -326,7 +327,19 @@ button, input { font: inherit; color: inherit; }
   font-size: 16px;
   font-weight: 400;
 }
-.field input[type="text"]:focus { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; }
+.field textarea {
+  min-height: 112px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #3A3D47;
+  background: var(--pad);
+  color: var(--text);
+  font: 400 15px/1.5 Inter, system-ui, sans-serif;
+  resize: vertical;
+}
+.field input[type="text"]:focus,
+.field textarea:focus { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; }
+.field-hint { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--muted); }
 
 .choice { border: 0; margin: 0; padding: 0; }
 .choice legend { padding: 0; margin-bottom: 8px; }
